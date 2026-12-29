@@ -345,9 +345,9 @@ function currentPower() {
 }
 function step(dt) {
   const { cad, pow } = currentPower(); const gr = themeKey === 'real' ? 0 : grade(ride.s), th = Math.atan(gr);
-  const F = MASS * G * (CRR * Math.cos(th) + Math.sin(th)) + 0.5 * RHO * CDA * ride.v * ride.v;
-  const drive = pow > 0 ? pow / Math.max(ride.v, 1.2) : 0;
-  ride.v = Math.max(0, ride.v + (drive - F) / MASS * dt); if (ride.v < 0.05 && pow === 0) ride.v = 0;
+  const F = MASS * G * (CRR * Math.cos(th) + Math.sin(th) * 0.5) + 0.5 * RHO * CDA * ride.v * ride.v;
+  const drive = pow > 0 ? (ride.v < 3 ? Math.max(pow / Math.max(ride.v, 0.5), F + pow * 0.4) : pow / ride.v) : 0;
+  ride.v = Math.max(0, ride.v + (drive - F) / MASS * dt); if (input.src === 'bike' && pow > 0 && input.spdBike > 1) { const alvo = input.spdBike / 3.6 * Math.min(1.15, Math.max(0.55, 1 - gr * 4)); ride.v += (alvo - ride.v) * Math.min(1, dt * 1.5); } if (ride.v < 0.05 && pow === 0) ride.v = 0;
   ride.s += ride.v * dt; const mov = (pow > 0 || ride.v > .3); ride.t += mov ? dt : 0; const hb = hrNow(); if (mov || hb) ride.kcal += kcalMin(hb, pow) / 60 * dt; if (hb) { ride.hrSum += hb * dt; ride.hrN += dt; } ride.work += pow * dt; if (pow > 0) { ride.powSum += pow * dt; ride.powN += dt; }
   const y = roadY(ride.s); if (y > ride.lastY) ride.climb += y - ride.lastY; ride.lastY = y;
   return { cad, pow, gr };
@@ -456,9 +456,9 @@ function hud(st) {
   $('hKm').textContent = fmt2(ride.s / 1000); $('hTime').textContent = clock(ride.t); $('hKcal').textContent = Math.round(ride.kcal); const hb = hrNow(); $('hHr').textContent = hb ? Math.round(hb) : '--'; $('hKcalL').textContent = hb ? 'kcal pelos batimentos' : 'kcal estimadas';
   const g = Math.round(st.gr * 1000) / 10; $('hGrade').textContent = (g > 0 ? '▲ ' : g < 0 ? '▼ ' : '') + String(Math.abs(g)).replace('.', ',') + '%';
   $('hGrade').style.background = g > 3 ? 'rgba(239,43,51,.75)' : g < -2 ? 'rgba(61,180,255,.6)' : 'rgba(255,255,255,.14)';
-  if (themeKey === 'real') { if (st.cad === 0 && ride.v < .5 && ride.t > 2) hint('parado', 'Pedale para seguir em frente'); if (performance.now() > hintUntil) $('hint').classList.remove('on'); drawVideoBar(); return; }
+  if (themeKey === 'real') { if (st.pow === 0 && st.cad === 0 && ride.v < .5 && ride.t > 2) hint('parado', 'Pedale para seguir em frente'); if (performance.now() > hintUntil) $('hint').classList.remove('on'); drawVideoBar(); return; }
   const ahead = grade(ride.s + 120); if (ahead > .035 && st.gr < .03) hint('sobe', '⛰️ Subida chegando: gire o botão para + resistência');
-  else if (st.gr < -.025 && ahead < -.02) hint('desce', '⬇️ Descida: pode aliviar a resistência'); else if (st.cad === 0 && ride.v < .5 && ride.t > 2) hint('parado', 'Pedale para seguir em frente');
+  else if (st.gr < -.025 && ahead < -.02) hint('desce', '⬇️ Descida: pode aliviar a resistência'); else if (st.pow === 0 && st.cad === 0 && ride.v < .5 && ride.t > 2) hint('parado', 'Pedale para seguir em frente');
   if (performance.now() > hintUntil) $('hint').classList.remove('on');
   drawProfile();
 }
