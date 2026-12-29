@@ -486,10 +486,12 @@ async function listen(dev) {
 async function connect() {
   if (!navigator.bluetooth) { $('bnote').innerHTML = '<b>Este navegador não acessa Bluetooth.</b> No iPhone ou iPad, abra esta página no app <b>Bluefy</b>. No computador, use o Chrome.'; return; }
   try { $('btxt').textContent = 'Procurando a bike…';
-    btDev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x1826] }, { services: [0x1816] }, { namePrefix: 'MERACH' }, { namePrefix: 'MR' }], optionalServices: [0x1826, 0x1816, 0x180d] });
+    const opt = [0x1826, 0x1816, 0x180d, 0x180a];
+    try { btDev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x1826] }, { services: [0x1816] }, { namePrefix: 'MERACH' }, { namePrefix: 'MR' }], optionalServices: opt }); }
+    catch (e1) { if (e1 && e1.name === 'NotFoundError') throw e1; btDev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: opt }); }
     btDev.addEventListener('gattserverdisconnected', () => { setBt(false, 'Bike desconectada. Toque em Conectar.'); });
     const tipo = await listen(btDev); store.set('gr_bike', btDev.name || 'bike'); setBt(true, 'Conectada: ' + (btDev.name || 'bike') + ' (' + tipo + ')');
-  } catch (e) { setBt(false, e && e.name === 'NotFoundError' ? 'Nenhuma bike escolhida' : 'Não consegui conectar. Feche o app da MERACH e tente de novo.'); }
+  } catch (e) { setBt(false, e && e.name === 'NotFoundError' ? 'Nenhuma bike escolhida' : 'Não consegui conectar (' + ((e && (e.name + ': ' + e.message)) || 'erro') + '). Ligue o Bluetooth, feche o app da MERACH e tente de novo.'); }
 }
 function parseHr(dv) { const f = dv.getUint8(0); input.hr = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1); input.hrAt = performance.now(); }
 let hrDev = null;
@@ -498,7 +500,7 @@ async function connectHr() {
   try { $('hrtxt').textContent = 'Procurando sensor…'; hrDev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
     hrDev.addEventListener('gattserverdisconnected', () => { $('hrdot').classList.remove('on'); $('hrtxt').textContent = 'Batimentos desconectados'; });
     await hrListen(hrDev); store.set('gr_hr', hrDev.name || '');
-  } catch (e) { $('hrtxt').textContent = e && e.name === 'NotFoundError' ? 'Nenhum sensor escolhido' : 'Não consegui conectar o sensor'; } }
+  } catch (e) { $('hrtxt').textContent = e && e.name === 'NotFoundError' ? 'Nenhum sensor escolhido' : 'Não consegui conectar o sensor (' + ((e && (e.name + ': ' + e.message)) || 'erro') + ')'; } }
 async function hrListen(d) { const srv = await d.gatt.connect(), c = await (await srv.getPrimaryService(0x180d)).getCharacteristic(0x2a37);
   c.addEventListener('characteristicvaluechanged', (e) => parseHr(e.target.value)); await c.startNotifications(); hrDev = d; $('hrdot').classList.add('on'); $('hrtxt').textContent = 'Batimentos: ' + (d.name || 'sensor'); }
 // reconecta sozinho, sem perguntar, os aparelhos já escolhidos antes (quando o navegador permite)
